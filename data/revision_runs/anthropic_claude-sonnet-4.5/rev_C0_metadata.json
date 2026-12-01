@@ -1,0 +1,29 @@
+{
+ "condition": "C0",
+ "spec": {
+  "beta": null,
+  "names": "neutral",
+  "rule": "learned",
+  "render": "ordinal",
+  "placebo": false,
+  "severity": true,
+  "arms": [
+   "cf_a1",
+   "cf_a0"
+  ]
+ },
+ "model": "anthropic/claude-sonnet-4.5",
+ "base_url_host": "openrouter.ai",
+ "extra_json": "{\"reasoning\": {\"enabled\": false}, \"provider\": {\"order\": [\"Amazon Bedrock\"], \"allow_fallbacks\": false}}",
+ "date_utc": "2026-12-01T15:18:14+00:00",
+ "channel": "tools=yes reasoning_budget=no temperature=0.0",
+ "served": [],
+ "distinct_prompts": 396,
+ "missing_jobs": 0,
+ "references": {
+  "full_information_pp": 0.0,
+  "learner_pp": -5.05050505050505,
+  "learner_error": 0.050505050505050504
+ },
+ "placebo_checks": {}
+}

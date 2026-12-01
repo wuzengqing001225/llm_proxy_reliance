@@ -46,7 +46,7 @@ does not hold, the no-cache estimate is the ~$6 upper bound. Check
 ## Setup
 
 ```bash
-cd /Users/wuzengqing/Desktop/第一工作台/科学研究/SABM/社会判断属性/experiments/github_full
+cd llm_proxy_reliance   # repository root
 export OPENROUTER_API_KEY=sk-or-v1-...
 ```
 

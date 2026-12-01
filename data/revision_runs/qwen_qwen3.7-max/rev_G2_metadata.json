@@ -1,0 +1,36 @@
+{
+ "condition": "G2",
+ "spec": {
+  "beta": 0.6,
+  "names": "generic",
+  "rule": "learned",
+  "render": "numeric",
+  "placebo": false,
+  "severity": true,
+  "arms": [
+   "factual",
+   "cf_a1",
+   "cf_a0"
+  ]
+ },
+ "model": "qwen/qwen3.7-max",
+ "base_url_host": "openrouter.ai",
+ "extra_json": "{\"reasoning\": {\"enabled\": false}, \"provider\": {\"order\": [\"Alibaba\"], \"allow_fallbacks\": false}}",
+ "date_utc": "2026-12-01T12:29:41+00:00",
+ "channel": "tools=yes reasoning_budget=no temperature=0.0",
+ "served": [
+  {
+   "model": "qwen/qwen3.7-max",
+   "system_fingerprint": "None",
+   "calls": 1978
+  }
+ ],
+ "distinct_prompts": 396,
+ "missing_jobs": 0,
+ "references": {
+  "full_information_pp": 27.27272727272728,
+  "learner_pp": 23.232323232323225,
+  "learner_error": 0.04040404040404041
+ },
+ "placebo_checks": {}
+}

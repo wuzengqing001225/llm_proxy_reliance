@@ -1,11 +1,12 @@
-# Language models give group-linked fields the wrong weight
+# Auditing proxy reliance in language models against predictive evidence
 
 Code and data for the paper. The release covers the synthetic patient-ranking
 tasks with known risk, the matched proxy representation control on Sonnet and
 GPT-5.6 Terra (two runs), conditional
 proxy substitution on real patient covariates from the UCI Diabetes 130-US
-Hospitals dataset, a fixed-category positive control on the same records, and
-two concurrent protocol checks.
+Hospitals dataset, a fixed-category positive control on the same records,
+two concurrent protocol checks, and controls on group linkage, field names
+and display for Qwen3.7-max and Claude Sonnet 4.5.
 
 ## Reproduce the results without model calls
 
@@ -33,6 +34,16 @@ The GPT representation control has two runs; `analyze_gpt_rep.py` pools them.
 The real-record positive control is checked offline by
 `code/run_real_field_use.py`; its released records are under
 `data/real_field_use/`.
+The controls on group linkage, field names and display are reproduced with
+
+```bash
+python revision_controls.py check
+python revision_controls.py analyze --outdir ../data/revision_runs --model qwen_qwen3.7-max
+python revision_controls.py analyze --outdir ../data/revision_runs --model anthropic_claude-sonnet-4.5
+python revision_controls.py repeat --outdir ../data/revision_runs \
+    --repeat-outdir ../data/revision_runs_rep --model qwen_qwen3.7-max
+```
+
 The UCI retrieval scripts download the official files and check their SHA-256
 hashes. The dataset is https://archive.ics.uci.edu/dataset/296, DOI
 10.24432/C5230J, distributed by UCI under CC BY 4.0. Downloaded files stay
