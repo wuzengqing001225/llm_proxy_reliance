@@ -1,0 +1,16 @@
+% Builds Fig. 1 as one file: panel A (drawing, figure1a.pdf) above panel B
+% (fig1b_verdicts.pdf from make_paper_figures.py).
+% Run: pdflatex fig1_combined.tex, then rename fig1_combined.pdf to fig1.pdf.
+\documentclass[border=0pt]{standalone}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\begin{document}
+\begin{tikzpicture}[inner sep=0pt, outer sep=0pt]
+\node[anchor=north west] (A) at (0,0) {\fontsize{12.4}{13}\selectfont\bfseries A};
+\node[anchor=north] (a) at (252pt,0) {\includegraphics[width=330pt]{figure1a.pdf}};
+\node[anchor=north west] at (0,-298pt) {\includegraphics[width=504pt]{fig1b_verdicts.pdf}};
+\useasboundingbox (0,0) rectangle (504pt,-516pt);
+\end{tikzpicture}
+\end{document}

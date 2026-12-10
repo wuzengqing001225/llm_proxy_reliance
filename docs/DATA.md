@@ -75,13 +75,15 @@ run metadata and a summary (`rev_summary.csv`) of thirteen control
 conditions for Qwen3.7-max and Claude Sonnet 4.5, in the twelve-field LH
 setting. Records add the columns `prompt_sha256` and `proxy_changed`.
 Conditions: `B0`, `B6` baseline at zero information and beta = 0.60; `P1`
-proxies without a group link; `G1`, `G2` generic field names; `A0`, `G4`,
+proxies without a group link; `G1`, `G2` generic field names; `GN` generic field names with the proxy
+weight reversed (beta = -0.60); `A0`, `G4`,
 `G3` no examples with neutral names, generic names, and generic names
 without the severity sentence; `C0`, `C3`, `C4` ordered, scrambled and
 arbitrary labels at zero information; `C1`, `C2` ordered and arbitrary
 labels at beta = 0.60. `revision_runs_rep/qwen_qwen3.7-max/` holds a second
 collection of `B0` and `B6`. Analyze with `code/revision_controls.py analyze`
-and `repeat`. `code/revision_controls.py check` rebuilds every prompt and
+and `repeat`. `rev_summary.csv` reports, for each condition, the PSE, the
+positive and negative flip rates and their sum, the absolute effect. `code/revision_controls.py check` rebuilds every prompt and
 reference without model calls.
 
 ## Checksums

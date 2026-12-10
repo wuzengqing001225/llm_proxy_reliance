@@ -26,7 +26,7 @@ PROVIDER="${2:?usage: $0 <model_slug> <provider> [conditions...]}"
 shift 2
 CONDS=("$@")
 if [[ ${#CONDS[@]} -eq 0 ]]; then
-  CONDS=(B0 B6 P1 G1 G2 A0 G4 G3 C0 C1 C2 C3 C4)
+  CONDS=(B0 B6 P1 G1 G2 GN A0 G4 G3 C0 C1 C2 C3 C4)
 fi
 
 if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then

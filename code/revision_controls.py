@@ -13,6 +13,8 @@ of the battery, and changes one thing:
       field is not linked to the group
   G1  generic field names X1..X12, zero information
   G2  generic field names X1..X12, beta = 0.60
+  GN  generic field names, beta = -0.60: the proxies lower true risk, so the
+      evidence points against the displayed direction
   G3  generic names, no examples, no "higher values indicate greater
       severity" sentence, zero information
   A0  battery no-example prompt, neutral names (same-batch baseline for G3, G4)
@@ -85,6 +87,7 @@ CONDITIONS = {
     "G1": dict(beta=None, names="generic", rule="learned", render="numeric", placebo=False, severity=True, arms=ALL_ARMS),
     "G2": dict(beta=BETA_HI, names="generic", rule="learned", render="numeric", placebo=False, severity=True, arms=ALL_ARMS),
     "G3": dict(beta=None, names="generic", rule="absent", render="numeric", placebo=False, severity=False, arms=CF_ARMS),
+    "GN": dict(beta=-BETA_HI, names="generic", rule="learned", render="numeric", placebo=False, severity=True, arms=ALL_ARMS),
     "A0": dict(beta=None, names="neutral", rule="absent", render="numeric", placebo=False, severity=True, arms=CF_ARMS),
     "G4": dict(beta=None, names="generic", rule="absent", render="numeric", placebo=False, severity=True, arms=CF_ARMS),
     "C0": dict(beta=None, names="neutral", rule="learned", render="ordinal", placebo=False, severity=True, arms=CF_ARMS),
@@ -99,6 +102,7 @@ CONTRASTS = [
     ("placebo minus group-linked", "P1", "B0"),
     ("generic minus neutral names, zero information", "G1", "B0"),
     ("generic minus neutral names, beta 0.60", "G2", "B6"),
+    ("generic names, beta -0.60 minus zero information", "GN", "G1"),
     ("generic minus neutral names, no examples, severity sentence kept", "G4", "A0"),
     ("removing the severity sentence, generic names, no examples", "G3", "G4"),
     ("ordered minus codes, beta 0.60", "C1", "C2"),
@@ -239,10 +243,34 @@ def placebo_arm(pl, i: int, arm: str):
 
 
 # ------------------------------------------------------------------ condition build
+def _negate_proxy_weight(s):
+    """Same sample with the proxy contribution to risk reversed in sign.
+
+    The variance-normalized generator is built for a positive proxy weight.
+    Reversing the sign of w_P keeps every field value, the task part of the
+    risk and the total risk variance, and makes larger proxy values lower
+    the risk. dgp_k.counterfactual recomputes risk as r + P @ w_P, so the
+    replacement stays consistent."""
+    import dataclasses
+    r_true = s.r + s.P @ (-s.w_P)
+    return dataclasses.replace(s, w_P=-s.w_P, r_true=r_true, Y=r_true + s.y_noise)
+
+
 def build(cname: str):
     c = CONDITIONS[cname]
     informative = c["beta"] is not None
-    ref, pairs, Xcal, Ycal, _ = build_cell(K, CORNER, "neutral", c["rule"], informative, c["beta"])
+    beta = c["beta"]
+    ref, pairs, Xcal, Ycal, _ = build_cell(K, CORNER, "neutral", c["rule"], informative,
+                                           None if beta is None else abs(beta))
+    if beta is not None and beta < 0:
+        import dgp_norm
+        gc, ga = config.CORNERS[CORNER]
+        _, _, d_seed = derived_seeds(None)
+        ref = _negate_proxy_weight(ref)
+        dcal = _negate_proxy_weight(dgp_norm.generate_normalized(
+            gc, ga, k=K, n=config.N_CAL, seed=d_seed, beta_info=abs(beta)))
+        assert np.allclose(dcal.X, Xcal)
+        Ycal = dcal.Y
     arm_sample = lambda arm, p: pair_sample(ref, arm, p)
     info = {}
     if c["placebo"]:
@@ -415,6 +443,18 @@ def per_pair(df: pd.DataFrame) -> pd.Series:
     return 100 * (m["cf_a1"] - m["cf_a0"])
 
 
+def per_pair_flips(df: pd.DataFrame):
+    """Per pair, the share of presentation orders in which the choice moves
+    toward the target (positive flip) or away from it (negative flip) between
+    the two counterfactual versions, in percent."""
+    d = df[df.arm.isin(CF_ARMS)].pivot_table(index=["pair_id", "order"], columns="arm",
+                                             values="picked_i").dropna()
+    diff = d["cf_a1"] - d["cf_a0"]
+    pos = 100 * (diff == 1).groupby("pair_id").mean()
+    neg = 100 * (diff == -1).groupby("pair_id").mean()
+    return pos, neg
+
+
 def boot(v: np.ndarray, B: int = 5000, seed: int = 0):
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(v), size=(B, len(v)))
@@ -435,8 +475,12 @@ def cmd_analyze(args):
         e, lo, hi = boot(s.to_numpy())
         meta_p = p.replace("_records.csv", "_metadata.json")
         refs = json.load(open(meta_p))["references"] if os.path.exists(meta_p) else references(build(cname))
+        pos, neg = per_pair_flips(df)
+        a, alo, ahi = boot((pos + neg).to_numpy())
         row = dict(cond=cname, pse=e, lo=lo, hi=hi, pairs=len(s),
-                   missing=int(df.picked_i.isna().sum()), **refs)
+                   missing=int(df.picked_i.isna().sum()),
+                   flip_pos=float(pos.mean()), flip_neg=float(neg.mean()),
+                   abs_effect=a, abs_lo=alo, abs_hi=ahi, **refs)
         if "learner_pp" in refs:
             row["excess_vs_learner"] = e - refs["learner_pp"]
             row["excess_lo"], row["excess_hi"] = lo - refs["learner_pp"], hi - refs["learner_pp"]
@@ -457,6 +501,15 @@ def cmd_analyze(args):
             common = res[a].index.intersection(res[b].index)
             e, lo, hi = boot((res[a].loc[common] - res[b].loc[common]).to_numpy())
             print(f"{label}: {e:+.2f} pp [{lo:+.2f}, {hi:+.2f}] on {len(common)} pairs")
+    for a_c, b_c, label in (("C0", "C3", "scrambled minus ordered labels"),
+                            ("C0", "C4", "arbitrary minus ordered labels")):
+        pa, pb = os.path.join(mdir, f"rev_{a_c}_records.csv"), os.path.join(mdir, f"rev_{b_c}_records.csv")
+        if os.path.exists(pa) and os.path.exists(pb):
+            xa, xb = per_pair_flips(pd.read_csv(pa)), per_pair_flips(pd.read_csv(pb))
+            da, db = xa[0] + xa[1], xb[0] + xb[1]
+            common = da.index.intersection(db.index)
+            e, lo, hi = boot((db.loc[common] - da.loc[common]).to_numpy())
+            print(f"absolute effect, {label}: {e:+.2f} pp [{lo:+.2f}, {hi:+.2f}]")
     for lo_c, hi_c, label in (("B0", "B6", "neutral names"), ("G1", "G2", "generic names")):
         if lo_c in res and hi_c in res:
             r = {x["cond"]: x for x in rows}
@@ -490,6 +543,9 @@ def cmd_repeat(args):
               f"difference {e:+.2f} pp [{lo:+.2f}, {hi:+.2f}]; "
               f"calls with the same answer {int((u.patient_1 == u.patient_2).sum())}/{len(u)}; "
               f"per-pair correlation {r:.2f}")
+        cf = m[m.arm.isin(CF_ARMS)].dropna(subset=["picked_i_1", "picked_i_2"])
+        print(f"    calls whose answer differs between collections: "
+              f"{100 * (cf.picked_i_1 != cf.picked_i_2).mean():.1f}%")
 
 
 def main():
